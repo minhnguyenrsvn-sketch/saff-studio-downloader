@@ -1,0 +1,17 @@
+{
+  "name": "SAFF Studio Downloader",
+  "short_name": "SAFF Downloader",
+  "description": "Tải video và hình ảnh không logo từ Xiaohongshu, Douyin, TikTok",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1d63ed",
+  "icons": [
+    {
+      "src": "assets/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

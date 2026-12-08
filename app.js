@@ -276,7 +276,7 @@
       resultCover.src = data.cover;
       resultCover.classList.remove('hidden');
     } else {
-      resultCover.src = 'assets/logo.svg';
+      resultCover.src = 'assets/logo.jpg';
     }
 
     resultActions.innerHTML = '';
