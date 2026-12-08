@@ -336,6 +336,113 @@ body {
   }
 }
 
+/* Drive Destination Bar */
+.drive-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.drive-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--text);
+  user-select: none;
+}
+
+.drive-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.drive-folder-link {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.drive-folder-link:hover {
+  text-decoration: underline;
+}
+
+.drive-save-banner {
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drive-save-banner.saving {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+}
+
+.drive-save-banner.saved {
+  background: var(--success-bg);
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+}
+
+.drive-save-banner.err {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+}
+
+.drive-save-links {
+  display: inline-flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.drive-save-links a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.media-drive-btn {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.media-drive-btn:hover:not(:disabled) {
+  background: #dcfce7;
+}
+
+.media-drive-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 /* Detected Platform Bar */
 .detected-bar {
   margin-top: 12px;

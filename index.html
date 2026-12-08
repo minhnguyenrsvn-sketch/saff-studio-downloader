@@ -112,6 +112,16 @@
           <span class="btn-spinner hidden" aria-hidden="true"></span>
           <span class="btn-label">Tải xuống</span>
         </button>
+
+        <div class="drive-bar">
+          <label class="drive-toggle">
+            <input type="checkbox" id="autoSaveDriveCheckbox" checked />
+            <span>Tự động lưu vào <strong>Google Drive</strong></span>
+          </label>
+          <a id="openDriveFolderLink" class="drive-folder-link" href="https://drive.google.com/drive/folders/1XQXY6sN4hHsgt3LLIYXOhTTw5fHDeHmU" target="_blank" rel="noopener noreferrer">
+            Mở thư mục Drive ↗
+          </a>
+        </div>
       </form>
 
       <!-- Detected platform / Hint -->
@@ -147,6 +157,7 @@
 
     <!-- Result Section -->
     <section id="resultSection" class="result-card hidden" aria-live="polite">
+      <div id="driveSaveBanner" class="drive-save-banner hidden"></div>
       <div class="result-header">
         <div class="result-thumb-wrap">
           <img id="resultCover" class="result-thumb" alt="Ảnh bìa video" referrerpolicy="no-referrer" />
@@ -204,6 +215,19 @@
           />
           <p class="field-hint">
             Dán đường dẫn Web App sau khi triển khai file <code>gas/Code.gs</code> trên Google Apps Script.
+          </p>
+        </div>
+
+        <div class="field-group">
+          <label for="driveFolderInput">Thư mục Google Drive lưu video</label>
+          <input
+            id="driveFolderInput"
+            type="text"
+            class="modal-input"
+            placeholder="https://drive.google.com/drive/folders/..."
+          />
+          <p class="field-hint">
+            Dán link hoặc ID thư mục Google Drive muốn lưu video tải xuống.
           </p>
         </div>
 

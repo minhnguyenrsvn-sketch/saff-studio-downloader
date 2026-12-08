@@ -7,6 +7,8 @@
 
   const STORAGE_KEYS = {
     GAS_URL: 'saff_gas_api_url',
+    DRIVE_FOLDER: 'saff_drive_folder_url',
+    AUTO_SAVE_DRIVE: 'saff_auto_save_drive',
     COBALT_URL: 'saff_cobalt_api_url',
     HISTORY: 'saff_download_history'
   };
@@ -28,6 +30,9 @@
   const errorText = document.getElementById('errorText');
 
   const resultSection = document.getElementById('resultSection');
+  const driveSaveBanner = document.getElementById('driveSaveBanner');
+  const autoSaveDriveCheckbox = document.getElementById('autoSaveDriveCheckbox');
+  const openDriveFolderLink = document.getElementById('openDriveFolderLink');
   const resultCover = document.getElementById('resultCover');
   const resultPlatformBadge = document.getElementById('resultPlatformBadge');
   const resultTitle = document.getElementById('resultTitle');
@@ -46,6 +51,7 @@
   const closeSettingsBtn = document.getElementById('closeSettingsBtn');
   const settingsModal = document.getElementById('settingsModal');
   const gasUrlInput = document.getElementById('gasUrlInput');
+  const driveFolderInput = document.getElementById('driveFolderInput');
   const cobaltUrlInput = document.getElementById('cobaltUrlInput');
   const testGasBtn = document.getElementById('testGasBtn');
   const saveSettingsBtn = document.getElementById('saveSettingsBtn');
@@ -67,6 +73,35 @@
     return (window.SAFF_CONFIG && window.SAFF_CONFIG.COBALT_API_URL) ? window.SAFF_CONFIG.COBALT_API_URL.trim() : '';
   }
 
+  function getDriveFolder() {
+    const saved = localStorage.getItem(STORAGE_KEYS.DRIVE_FOLDER);
+    if (saved && saved.trim()) return saved.trim();
+    return (window.SAFF_CONFIG && window.SAFF_CONFIG.DRIVE_FOLDER_URL)
+      ? window.SAFF_CONFIG.DRIVE_FOLDER_URL.trim()
+      : 'https://drive.google.com/drive/folders/1XQXY6sN4hHsgt3LLIYXOhTTw5fHDeHmU';
+  }
+
+  function getDriveFolderOpenUrl() {
+    const raw = getDriveFolder();
+    if (raw.startsWith('http')) return raw;
+    return 'https://drive.google.com/drive/folders/' + raw;
+  }
+
+  function isAutoSaveDriveEnabled() {
+    const saved = localStorage.getItem(STORAGE_KEYS.AUTO_SAVE_DRIVE);
+    if (saved !== null) return saved === 'true';
+    return window.SAFF_CONFIG ? window.SAFF_CONFIG.AUTO_SAVE_DRIVE !== false : true;
+  }
+
+  function updateDriveUI() {
+    if (autoSaveDriveCheckbox) {
+      autoSaveDriveCheckbox.checked = isAutoSaveDriveEnabled();
+    }
+    if (openDriveFolderLink) {
+      openDriveFolderLink.href = getDriveFolderOpenUrl();
+    }
+  }
+
   function showToast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.remove('hidden');
@@ -78,9 +113,9 @@
 
   function extractUrl(text) {
     if (!text) return '';
-    const match = String(text).match(/https?:\/\/[^\s"'<>]+/i);
+    const match = String(text).match(/https?:\/\/[^\s"'<>\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+/i);
     if (!match) return '';
-    return match[0].replace(/[，。！？、；：）》】\]\)]+$/, '');
+    return match[0].replace(/[，。！？、；：）》】\]\)\.,;!?]+$/, '');
   }
 
   function detectPlatformLabel(url) {
@@ -223,10 +258,76 @@
         url: extracted,
         time: Date.now()
       });
+
+      // Tự động lưu tệp đầu tiên (Video HD / Ảnh chính) vào Google Drive nếu đang bật
+      if (isAutoSaveDriveEnabled() && data.items && data.items.length > 0) {
+        saveItemToDrive(data.items[0].url, data.items[0].filename, null);
+      }
     } catch (err) {
       showError(err.message || 'Không thể kết nối tới Google Apps Script. Hãy kiểm tra lại URL Web App.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  // Lưu video/ảnh trực tiếp vào Google Drive qua Google Apps Script
+  async function saveItemToDrive(mediaUrl, filename, btnEl) {
+    const gasUrl = getGasUrl();
+    if (!gasUrl) {
+      showError('Chưa cấu hình Google Apps Script Web App URL.');
+      return;
+    }
+
+    const originalText = btnEl ? btnEl.textContent : '';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = 'Đang lưu...';
+    }
+
+    driveSaveBanner.className = 'drive-save-banner saving';
+    driveSaveBanner.innerHTML = '<span>Đang lưu tệp vào Google Drive...</span>';
+
+    try {
+      const response = await fetch(gasUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'saveToDrive',
+          mediaUrl: mediaUrl,
+          filename: filename || 'SAFF_Video.mp4',
+          folderId: getDriveFolder()
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Máy chủ Google Script phản hồi lỗi HTTP ' + response.status);
+      }
+
+      const res = await response.json();
+      if (!res.ok) {
+        throw new Error(res.error || 'Không thể lưu tệp vào Google Drive.');
+      }
+
+      driveSaveBanner.className = 'drive-save-banner saved';
+      driveSaveBanner.innerHTML = `
+        <span>Đã lưu <strong>${escapeHtml(res.fileName)}</strong> vào Google Drive!</span>
+        <span class="drive-save-links">
+          <a href="${escapeHtml(res.fileUrl)}" target="_blank" rel="noopener noreferrer">Mở tệp ↗</a>
+          <a href="${escapeHtml(res.folderUrl || getDriveFolderOpenUrl())}" target="_blank" rel="noopener noreferrer">Mở thư mục ↗</a>
+        </span>
+      `;
+      if (btnEl) {
+        btnEl.textContent = 'Đã lưu Drive ✓';
+      }
+      showToast('Đã lưu vào Google Drive thành công!');
+    } catch (err) {
+      driveSaveBanner.className = 'drive-save-banner err';
+      driveSaveBanner.textContent = 'Lưu Google Drive thất bại: ' + (err.message || 'Lỗi không xác định.');
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = originalText;
+      }
     }
   }
 
@@ -268,6 +369,8 @@
 
   // Render Result Card
   function renderResult(data) {
+    driveSaveBanner.className = 'drive-save-banner hidden';
+    driveSaveBanner.innerHTML = '';
     resultPlatformBadge.textContent = data.platformName || data.platform || 'Phương tiện';
     resultTitle.textContent = data.title || 'Không có tiêu đề';
     resultAuthor.textContent = data.author ? ('Tác giả: ' + data.author) : '';
@@ -322,7 +425,15 @@
         }
       });
 
+      const driveBtn = document.createElement('button');
+      driveBtn.type = 'button';
+      driveBtn.className = 'media-drive-btn';
+      driveBtn.textContent = 'Lưu Drive';
+      driveBtn.title = 'Lưu tệp này vào thư mục Google Drive';
+      driveBtn.addEventListener('click', () => saveItemToDrive(item.url, item.filename, driveBtn));
+
       row.appendChild(dlBtn);
+      row.appendChild(driveBtn);
       row.appendChild(copyBtn);
       resultActions.appendChild(row);
     });
@@ -394,6 +505,7 @@
   // Settings Modal
   function openSettingsModal() {
     gasUrlInput.value = getGasUrl();
+    if (driveFolderInput) driveFolderInput.value = getDriveFolder();
     cobaltUrlInput.value = getCobaltUrl();
     testResultBox.classList.add('hidden');
     settingsModal.classList.remove('hidden');
@@ -436,12 +548,19 @@
 
   function saveSettings() {
     const gasUrl = gasUrlInput.value.trim();
+    const driveFolder = driveFolderInput ? driveFolderInput.value.trim() : '';
     const cobaltUrl = cobaltUrlInput.value.trim();
 
     if (gasUrl) {
       localStorage.setItem(STORAGE_KEYS.GAS_URL, gasUrl);
     } else {
       localStorage.removeItem(STORAGE_KEYS.GAS_URL);
+    }
+
+    if (driveFolder) {
+      localStorage.setItem(STORAGE_KEYS.DRIVE_FOLDER, driveFolder);
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.DRIVE_FOLDER);
     }
 
     if (cobaltUrl) {
@@ -451,6 +570,7 @@
     }
 
     updateConnectionStatus();
+    updateDriveUI();
     closeSettingsModal();
     showToast('Đã lưu cài đặt!');
   }
@@ -496,8 +616,16 @@
     showToast('Đã xóa lịch sử tải xuống.');
   });
 
+  if (autoSaveDriveCheckbox) {
+    autoSaveDriveCheckbox.addEventListener('change', () => {
+      localStorage.setItem(STORAGE_KEYS.AUTO_SAVE_DRIVE, String(autoSaveDriveCheckbox.checked));
+      showToast(autoSaveDriveCheckbox.checked ? 'Đã bật tự động lưu vào Google Drive' : 'Đã tắt tự động lưu vào Google Drive');
+    });
+  }
+
   // Init
   updateConnectionStatus();
+  updateDriveUI();
   updateInputUI();
   renderHistory();
 })();
