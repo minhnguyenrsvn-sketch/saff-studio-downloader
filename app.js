@@ -305,6 +305,62 @@
     }
   }
 
+  function delayMs(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function isTransientNetworkError(err) {
+    if (!err) return false;
+    const msg = String(err.message || err).toLowerCase();
+    return (
+      err.name === 'TypeError' ||
+      msg.includes('load failed') ||
+      msg.includes('failed to fetch') ||
+      msg.includes('networkerror') ||
+      msg.includes('network request failed') ||
+      msg.includes('the internet connection appears to be offline') ||
+      msg.includes('http 5') ||
+      msg.includes('http 429')
+    );
+  }
+
+  async function requestGasSaveToDrive(gasUrl, payload, preferGet) {
+    if (preferGet) {
+      const qs = new URLSearchParams({
+        action: payload.action,
+        mediaUrl: payload.mediaUrl,
+        filename: payload.filename,
+        folderId: payload.folderId
+      });
+      const getEndpoint = gasUrl + (gasUrl.includes('?') ? '&' : '?') + qs.toString();
+      if (getEndpoint.length <= 1900) {
+        const response = await fetch(getEndpoint, {
+          method: 'GET',
+          redirect: 'follow',
+          cache: 'no-store'
+        });
+        if (!response.ok) {
+          throw new Error('Máy chủ Google Script phản hồi lỗi HTTP ' + response.status);
+        }
+        return await response.json();
+      }
+    }
+
+    const response = await fetch(gasUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      throw new Error('Máy chủ Google Script phản hồi lỗi HTTP ' + response.status);
+    }
+
+    return await response.json();
+  }
+
   // Lưu video/ảnh trực tiếp vào Google Drive qua Google Apps Script
   async function saveItemToDrive(mediaUrl, filename, btnEl) {
     const gasUrl = getGasUrl();
@@ -329,26 +385,49 @@
     driveSaveBanner.className = 'drive-save-banner saving';
     driveSaveBanner.innerHTML = '<span>Đang lưu tệp gốc vào Google Drive (mất khoảng 5–12 giây cho video HD)...</span>';
 
-    try {
-      const response = await fetch(gasUrl, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'saveToDrive',
-          mediaUrl: mediaUrl,
-          filename: filename || 'SAFF_Video.mp4',
-          folderId: getDriveFolder()
-        })
-      });
+    const payload = {
+      action: 'saveToDrive',
+      mediaUrl: mediaUrl,
+      filename: filename || 'SAFF_Video.mp4',
+      folderId: getDriveFolder()
+    };
 
-      if (!response.ok) {
-        throw new Error('Máy chủ Google Script phản hồi lỗi HTTP ' + response.status);
+    try {
+      let res = null;
+      let lastErr = null;
+      const maxAttempts = 3;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (attempt > 1) {
+          driveSaveBanner.className = 'drive-save-banner saving';
+          driveSaveBanner.innerHTML =
+            '<span>Kết nối tạm gián đoạn, đang kiểm tra / thử lưu lại vào Google Drive (lần ' +
+            attempt +
+            '/' +
+            maxAttempts +
+            ')...</span>';
+          await delayMs(attempt === 2 ? 1500 : 2500);
+        }
+
+        try {
+          // Lần 2 ưu tiên GET (nếu URL đủ ngắn) để tránh lỗi Safari rớt kết nối khi redirect 302 từ POST
+          const preferGet = attempt === 2;
+          res = await requestGasSaveToDrive(gasUrl, payload, preferGet);
+          if (res && res.ok) {
+            break;
+          }
+          throw new Error((res && res.error) || 'Không thể lưu tệp vào Google Drive.');
+        } catch (err) {
+          lastErr = err;
+          if (attempt < maxAttempts && isTransientNetworkError(err)) {
+            continue;
+          }
+          throw err;
+        }
       }
 
-      const res = await response.json();
-      if (!res.ok) {
-        throw new Error(res.error || 'Không thể lưu tệp vào Google Drive.');
+      if (!res || !res.ok) {
+        throw lastErr || new Error('Không thể lưu tệp vào Google Drive.');
       }
 
       const sizeMb = res.sizeBytes ? (' (' + (res.sizeBytes / (1024 * 1024)).toFixed(1) + ' MB)') : '';
