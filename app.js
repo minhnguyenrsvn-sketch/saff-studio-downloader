@@ -247,19 +247,42 @@
         params.set('cobaltApi', cobaltUrl);
       }
 
-      const endpoint = primaryApi + (primaryApi.includes('?') ? '&' : '?') + params.toString();
-      const response = await fetch(endpoint, {
-        method: 'GET',
-        redirect: 'follow'
-      });
+      // Danh sách máy chủ phân tích theo thứ tự ưu tiên (tự động chuyển dự phòng nếu máy chủ 1 bị limit/lỗi)
+      const apiQueue = [];
+      if (parserUrl) apiQueue.push({ name: 'Cloudflare Worker', url: parserUrl });
+      if (gasUrl && gasUrl !== parserUrl) apiQueue.push({ name: 'Google Apps Script', url: gasUrl });
 
-      if (!response.ok) {
-        throw new Error('Máy chủ phân tích phản hồi lỗi HTTP ' + response.status);
+      let data = null;
+      let lastError = '';
+
+      for (let i = 0; i < apiQueue.length; i++) {
+        const target = apiQueue[i];
+        if (i > 0) {
+          btnLabel.textContent = 'Đang chuyển máy chủ dự phòng...';
+        }
+        try {
+          const endpoint = target.url + (target.url.includes('?') ? '&' : '?') + params.toString();
+          const response = await fetch(endpoint, {
+            method: 'GET',
+            redirect: 'follow'
+          });
+          if (!response.ok) {
+            lastError = target.name + ' phản hồi lỗi HTTP ' + response.status;
+            continue;
+          }
+          const json = await response.json();
+          if (json && json.ok) {
+            data = json;
+            break;
+          }
+          lastError = (json && json.error) ? json.error : (target.name + ' không phân tích được link.');
+        } catch (err) {
+          lastError = err.message || ('Không thể kết nối tới ' + target.name);
+        }
       }
 
-      const data = await response.json();
-      if (!data.ok) {
-        throw new Error(data.error || 'Không thể phân tích đường link này.');
+      if (!data || !data.ok) {
+        throw new Error(lastError || 'Không thể phân tích đường link này.');
       }
 
       renderResult(data);
