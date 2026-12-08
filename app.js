@@ -61,6 +61,8 @@
   const toastEl = document.getElementById('toast');
 
   let toastTimer = null;
+  let firstItemDriveBtn = null;
+  const activeDriveSaves = new Set();
 
   // Helpers
   function getParserUrl() {
@@ -268,9 +270,10 @@
         time: Date.now()
       });
 
-      // Tự động lưu tệp đầu tiên (Video HD / Ảnh chính) vào Google Drive nếu đang bật
+      // Tự động lưu tệp đầu tiên (Video Gốc HD / Ảnh chính) vào Google Drive nếu đang bật
+      // Truyền trực tiếp nút Drive của item[0] để khóa nút, tránh người dùng bấm trùng tạo 2 file
       if (isAutoSaveDriveEnabled() && data.items && data.items.length > 0) {
-        saveItemToDrive(data.items[0].url, data.items[0].filename, null);
+        saveItemToDrive(data.items[0].url, data.items[0].filename, firstItemDriveBtn);
       }
     } catch (err) {
       showError(err.message || 'Không thể kết nối tới Google Apps Script. Hãy kiểm tra lại URL Web App.');
@@ -287,6 +290,13 @@
       return;
     }
 
+    const dedupeKey = mediaUrl + '|' + (filename || '');
+    if (activeDriveSaves.has(dedupeKey)) {
+      showToast('Video này đang được lưu vào Google Drive rồi...');
+      return;
+    }
+    activeDriveSaves.add(dedupeKey);
+
     const originalText = btnEl ? btnEl.textContent : '';
     if (btnEl) {
       btnEl.disabled = true;
@@ -294,7 +304,7 @@
     }
 
     driveSaveBanner.className = 'drive-save-banner saving';
-    driveSaveBanner.innerHTML = '<span>Đang lưu tệp vào Google Drive...</span>';
+    driveSaveBanner.innerHTML = '<span>Đang lưu tệp gốc vào Google Drive (mất khoảng 5–12 giây cho video HD)...</span>';
 
     try {
       const response = await fetch(gasUrl, {
@@ -318,9 +328,12 @@
         throw new Error(res.error || 'Không thể lưu tệp vào Google Drive.');
       }
 
+      const sizeMb = res.sizeBytes ? (' (' + (res.sizeBytes / (1024 * 1024)).toFixed(1) + ' MB)') : '';
+      const statusPrefix = res.alreadyExists ? 'Tệp đã có sẵn trên Google Drive: ' : 'Đã lưu xong vào Google Drive: ';
+
       driveSaveBanner.className = 'drive-save-banner saved';
       driveSaveBanner.innerHTML = `
-        <span>Đã lưu <strong>${escapeHtml(res.fileName)}</strong> vào Google Drive!</span>
+        <span>${statusPrefix}<strong>${escapeHtml(res.fileName)}</strong>${sizeMb}</span>
         <span class="drive-save-links">
           <a href="${escapeHtml(res.fileUrl)}" target="_blank" rel="noopener noreferrer">Mở tệp ↗</a>
           <a href="${escapeHtml(res.folderUrl || getDriveFolderOpenUrl())}" target="_blank" rel="noopener noreferrer">Mở thư mục ↗</a>
@@ -329,7 +342,7 @@
       if (btnEl) {
         btnEl.textContent = 'Đã lưu Drive ✓';
       }
-      showToast('Đã lưu vào Google Drive thành công!');
+      showToast(res.alreadyExists ? 'Video đã có sẵn trên Drive (không tạo bản trùng)!' : 'Đã lưu vào Google Drive thành công!');
     } catch (err) {
       driveSaveBanner.className = 'drive-save-banner err';
       driveSaveBanner.textContent = 'Lưu Google Drive thất bại: ' + (err.message || 'Lỗi không xác định.');
@@ -337,6 +350,8 @@
         btnEl.disabled = false;
         btnEl.textContent = originalText;
       }
+    } finally {
+      activeDriveSaves.delete(dedupeKey);
     }
   }
 
@@ -392,6 +407,7 @@
     }
 
     resultActions.innerHTML = '';
+    firstItemDriveBtn = null;
     let firstVideoUrl = '';
 
     (data.items || []).forEach((item, idx) => {
@@ -440,6 +456,9 @@
       driveBtn.textContent = 'Lưu Drive';
       driveBtn.title = 'Lưu tệp này vào thư mục Google Drive';
       driveBtn.addEventListener('click', () => saveItemToDrive(item.url, item.filename, driveBtn));
+      if (idx === 0) {
+        firstItemDriveBtn = driveBtn;
+      }
 
       row.appendChild(dlBtn);
       row.appendChild(driveBtn);
