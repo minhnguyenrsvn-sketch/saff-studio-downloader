@@ -6,6 +6,7 @@
   'use strict';
 
   const STORAGE_KEYS = {
+    PARSER_URL: 'saff_parser_api_url',
     GAS_URL: 'saff_gas_api_url',
     DRIVE_FOLDER: 'saff_drive_folder_url',
     AUTO_SAVE_DRIVE: 'saff_auto_save_drive',
@@ -50,6 +51,7 @@
   const openSettingsBtn = document.getElementById('openSettingsBtn');
   const closeSettingsBtn = document.getElementById('closeSettingsBtn');
   const settingsModal = document.getElementById('settingsModal');
+  const parserUrlInput = document.getElementById('parserUrlInput');
   const gasUrlInput = document.getElementById('gasUrlInput');
   const driveFolderInput = document.getElementById('driveFolderInput');
   const cobaltUrlInput = document.getElementById('cobaltUrlInput');
@@ -61,6 +63,12 @@
   let toastTimer = null;
 
   // Helpers
+  function getParserUrl() {
+    const saved = localStorage.getItem(STORAGE_KEYS.PARSER_URL);
+    if (saved && saved.trim()) return saved.trim();
+    return (window.SAFF_CONFIG && window.SAFF_CONFIG.PARSER_API_URL) ? window.SAFF_CONFIG.PARSER_API_URL.trim() : '';
+  }
+
   function getGasUrl() {
     const saved = localStorage.getItem(STORAGE_KEYS.GAS_URL);
     if (saved && saved.trim()) return saved.trim();
@@ -120,7 +128,7 @@
 
   function detectPlatformLabel(url) {
     const u = url.toLowerCase();
-    if (u.includes('xiaohongshu.com') || u.includes('xhslink.com')) return 'Xiaohongshu (RedNote)';
+    if (u.includes('xiaohongshu.com') || u.includes('xhslink.com') || u.includes('rednote.com')) return 'Xiaohongshu (RedNote)';
     if (u.includes('douyin.com') || u.includes('iesdouyin.com')) return 'Douyin';
     if (u.includes('tiktok.com')) return 'TikTok';
     if (u.includes('instagram.com') || u.includes('instagr.am')) return 'Instagram';
@@ -206,9 +214,11 @@
   async function parseVideo(rawInput) {
     hideError();
 
+    const parserUrl = getParserUrl();
     const gasUrl = getGasUrl();
-    if (!gasUrl) {
-      showError('Bạn chưa cấu hình Google Apps Script Web App URL. Hãy bấm biểu tượng Cài đặt (⚙) ở góc trên để thêm URL.');
+    const primaryApi = parserUrl || gasUrl;
+    if (!primaryApi) {
+      showError('Bạn chưa cấu hình API (Cloudflare Worker hoặc Google Apps Script). Hãy bấm biểu tượng Cài đặt (⚙) để thêm URL.');
       openSettingsModal();
       return;
     }
@@ -226,7 +236,6 @@
     videoPreview.removeAttribute('src');
 
     try {
-      // Dùng GET query để tương thích 100% với Google Apps Script CORS redirect
       const params = new URLSearchParams({
         action: 'parse',
         url: extracted
@@ -236,14 +245,14 @@
         params.set('cobaltApi', cobaltUrl);
       }
 
-      const endpoint = gasUrl + (gasUrl.includes('?') ? '&' : '?') + params.toString();
+      const endpoint = primaryApi + (primaryApi.includes('?') ? '&' : '?') + params.toString();
       const response = await fetch(endpoint, {
         method: 'GET',
         redirect: 'follow'
       });
 
       if (!response.ok) {
-        throw new Error('Máy chủ Google Script phản hồi lỗi HTTP ' + response.status);
+        throw new Error('Máy chủ phân tích phản hồi lỗi HTTP ' + response.status);
       }
 
       const data = await response.json();
@@ -504,6 +513,7 @@
 
   // Settings Modal
   function openSettingsModal() {
+    if (parserUrlInput) parserUrlInput.value = getParserUrl();
     gasUrlInput.value = getGasUrl();
     if (driveFolderInput) driveFolderInput.value = getDriveFolder();
     cobaltUrlInput.value = getCobaltUrl();
@@ -547,9 +557,16 @@
   }
 
   function saveSettings() {
+    const parserUrl = parserUrlInput ? parserUrlInput.value.trim() : '';
     const gasUrl = gasUrlInput.value.trim();
     const driveFolder = driveFolderInput ? driveFolderInput.value.trim() : '';
     const cobaltUrl = cobaltUrlInput.value.trim();
+
+    if (parserUrl) {
+      localStorage.setItem(STORAGE_KEYS.PARSER_URL, parserUrl);
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.PARSER_URL);
+    }
 
     if (gasUrl) {
       localStorage.setItem(STORAGE_KEYS.GAS_URL, gasUrl);

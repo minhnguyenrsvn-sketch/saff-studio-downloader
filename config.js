@@ -6,7 +6,10 @@
  * Người dùng cũng có thể nhập hoặc đổi URL trực tiếp trong biểu tượng Cài đặt (⚙) trên giao diện web.
  */
 window.SAFF_CONFIG = {
-  // Ví dụ: 'https://script.google.com/macros/s/AKfycbxxxxxxxxxxxxxxxxxxxx/exec'
+  // Cloudflare Worker API phân tích link (nhanh, ổn định, không bị chặn IP Xiaohongshu)
+  PARSER_API_URL: 'https://saff-studio-parser.minhnguyen-rsvn.workers.dev',
+
+  // Google Apps Script Web App URL (lưu video trực tiếp vào Google Drive & dự phòng phân tích)
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbx-7O3vZz9HZIN_RHEHhluBqqaQlLJcLB2x_e8lehw2mEgaahhizTrcMDSqGBnZ3Mt6/exec',
 
   // Thư mục Google Drive mặc định để lưu video tải xuống

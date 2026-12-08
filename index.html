@@ -206,6 +206,19 @@
 
       <div class="modal-body">
         <div class="field-group">
+          <label for="parserUrlInput">Cloudflare Worker Parser URL <span class="optional">(Khuyên dùng cho Xiaohongshu)</span></label>
+          <input
+            id="parserUrlInput"
+            type="url"
+            class="modal-input"
+            placeholder="https://saff-studio-parser.xxx.workers.dev"
+          />
+          <p class="field-hint">
+            Đọc link Xiaohongshu/Douyin cực nhanh và không bị chặn IP như Google Apps Script.
+          </p>
+        </div>
+
+        <div class="field-group">
           <label for="gasUrlInput">Google Apps Script Web App URL <span class="required">*</span></label>
           <input
             id="gasUrlInput"
